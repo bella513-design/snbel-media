@@ -1,0 +1,193 @@
+"""Style B — "لوحة العمليات" (dense control-room desk), silent 1080x1920.
+Replays REAL demo journal entries: ring of modules pulses, a dot travels to the ledger core, KPIs count to the
+real dashboard values, the journal log fills, trial-balance bars stay equal.
+usage: python3 desk.py spec.json outdir [--stills t1 t2 ...]   spec: see examples/desk01.json"""
+import asyncio, json, pathlib, subprocess, os, sys
+from playwright.async_api import async_playwright
+SK = pathlib.Path(__file__).resolve().parent.parent
+FONT = SK/'assets'/'fonts'; ICON = (SK/'assets'/'icon.svg').read_text()
+W, H, FPS = 1080, 1920, 30
+SPEC = json.loads(pathlib.Path(sys.argv[1]).read_text())
+import html as Hh, re
+def esc(x):
+    parts = re.split(r'(</?em>|<br\s*/?>)', x or '')
+    return ''.join(p if re.fullmatch(r'</?em>|<br\s*/?>', p) else Hh.escape(p) for p in parts)
+
+MODS = [m[0] for m in SPEC['modules']]; ABBR = [m[1] for m in SPEC['modules']]
+KP = SPEC['kpis']  # 3 x {key,label,final}
+T0 = SPEC.get('hook_dur', 2.2)
+EV = [(T0 + i*SPEC.get('step', 1.1), e['mod'], e['desc'], e['src'], e['amount'], e.get('fx', {})) for i, e in enumerate(SPEC['events'])]
+OLD = [tuple(o) for o in SPEC.get('old', [])]
+DUR = EV[-1][0] + 3.6
+FINAL = {k['key']: k['final'] for k in KP}
+START = {k: FINAL[k] - sum(e[5].get(k, 0) for e in EV) for k in FINAL}
+CSS = f"""
+@font-face{{font-family:T;src:url('file://{FONT}/tajawal-arabic-500-normal.woff2');font-weight:500}}
+@font-face{{font-family:T;src:url('file://{FONT}/tajawal-arabic-800-normal.woff2');font-weight:800}}
+@font-face{{font-family:T;src:url('file://{FONT}/tajawal-latin-800-normal.woff2');font-weight:800;unicode-range:U+0000-00FF}}
+@font-face{{font-family:T;src:url('file://{FONT}/tajawal-latin-500-normal.woff2');font-weight:500;unicode-range:U+0000-00FF}}
+*{{margin:0;padding:0;box-sizing:border-box}}
+html,body{{width:{W}px;height:{H}px;overflow:hidden;background:#002333;font-family:T;direction:rtl;color:#fff}}
+.grid{{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:40px 40px}}
+.glow{{position:absolute;width:1100px;height:1100px;border-radius:50%;background:radial-gradient(circle,rgba(16,183,127,.20),rgba(16,183,127,0) 62%);top:210px;left:-10px}}
+.p{{position:absolute;background:rgba(6,48,66,.88);border:2px solid rgba(255,255,255,.10);border-radius:22px}}
+.lbl{{font-size:24px;color:#8FB0BD;font-weight:800}}
+.top{{left:40px;right:40px;top:50px;height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 28px}}
+.top .co{{font-size:30px;font-weight:800}} .top .co small{{display:block;font-size:20px;color:#8FB0BD}}
+.live{{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800;color:#10B77F}}
+.live i{{width:14px;height:14px;border-radius:50%;background:#10B77F;display:block}}
+.clock{{font-size:24px;color:#C9D6DC;direction:ltr;font-weight:500}}
+h1{{position:absolute;top:160px;right:44px;left:44px;font-size:46px;font-weight:800;line-height:1.3}} h1 em{{font-style:normal;color:#10B77F}}
+.kpi{{top:300px;width:318px;height:160px;padding:20px 24px}}
+.kpi .v{{font-size:44px;font-weight:800;direction:ltr;text-align:right;margin-top:14px;font-variant-numeric:tabular-nums}}
+.kpi .d{{position:absolute;left:20px;top:18px;font-size:22px;font-weight:800;direction:ltr;opacity:0}}
+.up{{color:#10B77F}} .dn{{color:#ff7b7b}}
+svg.hub{{position:absolute;left:0;top:470px}}
+.node{{position:absolute;width:150px;text-align:center;font-size:23px;font-weight:800;color:#C9D6DC}}
+.node b{{display:block;margin:0 auto 6px;width:74px;height:74px;border-radius:50%;background:#0b3b50;border:3px solid rgba(16,183,127,.45)}}
+.node b span{{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:21px;color:#10B77F}}
+.core{{position:absolute;width:250px;height:250px;border-radius:50%;left:415px;top:720px;background:radial-gradient(circle,#0f5a52,#063042 70%);border:3px solid #10B77F;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}}
+.core .t{{font-size:26px;font-weight:800;color:#C9D6DC}} .core .n{{font-size:76px;font-weight:800;line-height:1.05;color:#fff}} .core .s{{font-size:22px;color:#10B77F;font-weight:800}}
+.cnt{{width:240px;padding:14px 18px}} .cnt .v{{font-size:40px;font-weight:800;margin-top:4px;direction:ltr;text-align:right}}
+.log{{left:40px;right:40px;top:1240px;height:430px;overflow:hidden;padding:18px 22px}}
+.log .hd{{display:flex;justify-content:space-between;margin-bottom:10px}}
+.rows{{position:relative;height:360px;overflow:hidden}}
+.row{{position:absolute;left:0;right:0;height:58px;display:flex;align-items:center;gap:16px;padding:0 14px;border-radius:12px;font-size:25px}}
+.row .src{{flex:none;width:200px;white-space:nowrap;font-size:21px;font-weight:800;color:#10B77F;background:rgba(16,183,127,.12);border-radius:10px;padding:6px 10px;text-align:center}}
+.row .ds{{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:#E6EEF1}}
+.row .am{{flex:none;width:170px;direction:ltr;text-align:left;font-weight:800;font-variant-numeric:tabular-nums}}
+.row .ok{{flex:none;color:#10B77F;font-weight:800;font-size:24px}}
+.tb{{left:40px;width:490px;top:1690px;height:130px;padding:16px 22px}}
+.bars{{margin-top:12px;display:grid;grid-template-columns:70px 1fr;gap:8px 12px;align-items:center;font-size:21px;font-weight:800;color:#C9D6DC}}
+.bar{{height:18px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}} .bar i{{display:block;height:100%;background:#10B77F;border-radius:9px}}
+.bar.c i{{background:#4fc3f7}}
+.ft{{right:40px;width:470px;top:1690px;height:130px;display:flex;align-items:center;justify-content:space-between;padding:0 24px}}
+.ft .l{{font-size:32px;font-weight:800;line-height:1.3}} .ft .l em{{font-style:normal;color:#10B77F}}
+.wm{{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:800;font-size:22px;direction:ltr}} .wm svg{{width:56px;height:56px}}
+.hook{{position:absolute;inset:0;background:rgba(0,35,51,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 70px;z-index:9}}
+.hook h2{{font-size:84px;font-weight:800;line-height:1.2}} .hook h2 em{{font-style:normal;color:#10B77F}} .hook p{{margin-top:30px;font-size:40px;font-weight:800;color:#F2A93B}}
+.spk{{position:absolute;left:18px;right:18px;bottom:10px;height:34px}}
+.badge{{position:absolute;top:-6px;left:28px;min-width:36px;height:36px;border-radius:18px;background:#F2A93B;color:#002333;font-size:21px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 8px;direction:ltr;opacity:0}}
+.flash{{position:absolute;left:0;right:0;top:-4px;text-align:center;font-size:22px;font-weight:800;color:#F2A93B;opacity:0}}
+.tick{{position:absolute;left:40px;right:40px;top:1678px;height:0}}
+.note{{position:absolute;bottom:40px;left:0;right:0;text-align:center;font-size:20px;color:#6f8f9c;font-weight:500}}
+"""
+
+CX, CY, R = 540, 845, 300  # hub centre in page coords
+import math
+nodes_html, spokes = '', ''
+for i, m in enumerate(MODS):
+    a = -math.pi/2 + i*2*math.pi/len(MODS)
+    x, y = CX + R*math.cos(a), CY + R*math.sin(a)
+    nodes_html += f'<div class="node" id="n{i}" style="left:{x-75:.0f}px;top:{y-40:.0f}px"><b><span>{ABBR[i]}</span></b>{m}<div class="badge" id="g{i}">0</div></div>'
+    spokes += f'<line x1="{x:.0f}" y1="{y-470:.0f}" x2="{CX}" y2="{CY-470}" stroke="rgba(16,183,127,.18)" stroke-width="3" stroke-dasharray="6 8"/>'
+SVG = (f'<svg class="hub" width="{W}" height="760" viewBox="0 0 {W} 760">'
+       f'<circle cx="{CX}" cy="{CY-470}" r="{R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="16"/>'
+       f'<circle id="arc" cx="{CX}" cy="{CY-470}" r="{R}" fill="none" stroke="#10B77F" stroke-width="16" stroke-linecap="round" '
+       f'stroke-dasharray="0 {2*math.pi*R:.0f}" transform="rotate(-90 {CX} {CY-470})"/>{spokes}'
+       + ''.join(f'<circle id="p{j}" r="11" fill="#10B77F" style="filter:drop-shadow(0 0 10px #10B77F)" opacity="0"/>' for j in range(len(EV)))
+       + '</svg>')
+
+def fmt(v): return f'{v:,.3f}'
+BODY = (f'<div class="glow"></div><div class="grid"></div>'
+        f'<div class="p top"><div class="co">{esc(SPEC.get('company','شركة النموذج التجارية'))}<small>{esc(SPEC.get('sub','سُنْبُل · لوحة العمليات'))}</small></div>'
+        f'<div class="clock" id="clk">{SPEC.get('date','2026-12-11')} 09:00</div><div class="live"><i id="dot"></i>مباشر</div></div>'
+        f'<h1>{esc(SPEC["title"])}</h1>'
+        + ''.join(f'<div class="p kpi" style="right:{40+i*341}px"><div class="lbl">{esc(k["label"])}</div><div class="v" id="k{k["key"]}">{fmt(START[k["key"]])}</div><div class="d" id="d{k["key"]}"></div><svg class="spk" viewBox="0 0 282 34" preserveAspectRatio="none"><path id="s{k["key"]}" d="" fill="none" stroke="#10B77F" stroke-width="3" stroke-linejoin="round"/></svg></div>' for i, k in enumerate(KP))
+        + SVG + nodes_html +
+        f'<div class="core" id="core"><div class="t">قيود مرحّلة</div><div class="n" id="jn">0</div><div class="s" id="bal">متوازن ✓</div></div><div class="flash" id="fl" style="top:690px">+ قيد</div>'
+        f'<div class="p cnt" style="right:40px;top:480px"><div class="lbl">مستندات اليوم</div><div class="v" id="c1">0</div></div>'
+        f'<div class="p cnt" style="left:40px;top:480px"><div class="lbl">قيود يدوية</div><div class="v">0</div></div>'
+        f'<div class="p cnt" style="right:40px;top:1112px"><div class="lbl">أطراف تحدّثت</div><div class="v" id="c3">0</div></div>'
+        f'<div class="p cnt" style="left:40px;top:1112px"><div class="lbl">فرق مدين/دائن</div><div class="v">0.000</div></div>'
+        f'<div class="p log"><div class="hd"><div class="lbl">{esc(SPEC.get("log","دفتر اليومية — آخر القيود"))}</div><div class="lbl" style="color:#10B77F">ترحيل تلقائي</div></div><div class="rows" id="rows"></div></div>'
+        f'<div class="p tb"><div class="lbl">ميزان المراجعة</div><div class="bars"><span>مدين</span><div class="bar"><i id="bd"></i></div><span>دائن</span><div class="bar c"><i id="bc"></i></div></div></div>'
+        f'<div class="p ft"><div class="l">{esc(SPEC.get("footer","ولا قيد<br><em>كتبته بإيدك.</em>"))}</div><div class="wm">@snbelsystem</div></div>'
+        f'<div class="note">{esc(SPEC.get("note","بيانات شركة العرض في سُنْبُل"))}</div>'
+        f'<div class="hook" id="hook"><h2>{esc(SPEC.get("hook",""))}</h2><p>{esc(SPEC.get("hook_sub",""))}</p></div>')
+
+JS = """<script>
+const DATE=%s, OLD=%s, EV=%s, MODS=%d, START=%s, CX=%d, CY=%d, R=%d;
+const $=id=>document.getElementById(id);
+const cl=x=>Math.max(0,Math.min(1,x)); const ease=x=>{x=cl(x);return 1-Math.pow(1-x,3)};
+const fmt=v=>v.toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+const nodePos=i=>{const a=-Math.PI/2+i*2*Math.PI/MODS;return [CX+R*Math.cos(a),CY+R*Math.sin(a)]};
+const T0=__T0__;
+function kval(x,tt){let v=START[x];EV.forEach(e=>{const land=e[0]+0.55;if(tt>=land&&e[5][x]!==undefined)v+=e[5][x]*ease((tt-land)/0.5);});return v;}
+function setT(t){
+  const hk=$('hook');hk.style.opacity=(1-ease((t-(T0-0.45))/0.4)).toFixed(3);hk.querySelector('h2').style.transform=`scale(${(1.25-.25*ease(t/0.35)).toFixed(3)})`;
+  // live dot + clock
+  $('dot').style.opacity=(Math.sin(t*5)>0)?1:.3;
+  const mins=Math.floor(t*14); $('clk').textContent=''+DATE+' '+String(9+Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%%60).padStart(2,'0');
+  const k={...START}; let done=0, parties=0, deb=0;
+  for(let n=0;n<MODS;n++){const e=$('n'+n);e.querySelector('b').style.boxShadow='none';e.querySelector('b').style.borderColor='rgba(16,183,127,.45)';}
+  Object.keys(START).forEach(x=>{$('d'+x).style.opacity=0;});
+  EV.forEach((e,j)=>{
+    const [te,m,ds,src,am,fx]=e; const p=$('p'+j); const [nx,ny]=nodePos(m);
+    // node pulse
+    const pu=t>=te&&t<te+0.7?Math.sin((t-te)/0.7*Math.PI):0;
+    if(pu>0){const b=$('n'+m).querySelector('b');b.style.boxShadow=`0 0 0 ${(pu*18).toFixed(1)}px rgba(16,183,127,${(.35*pu).toFixed(2)}),0 0 30px rgba(16,183,127,${pu.toFixed(2)})`;b.style.borderColor='#10B77F';}
+    // particle node -> core
+    const q=cl((t-te)/0.55);
+    if(t>=te&&q<1){p.setAttribute('opacity',1);p.setAttribute('cx',nx+(CX-nx)*ease(q));p.setAttribute('cy',(ny+(CY-ny)*ease(q))-470);} else p.setAttribute('opacity',0);
+    const land=te+0.55;
+    if(t>=land){done++; parties+=(Object.keys(fx).length||1); deb+=am;
+      const f=ease((t-land)/0.5);
+      for(const x in fx){k[x]+=fx[x]*f; if(t<land+1.1){const d=$('d'+x);d.style.opacity=1;d.className='d '+(fx[x]>0?'up':'dn');d.textContent=(fx[x]>0?'+':'')+fmt(fx[x]);}}
+    }
+  });
+  Object.keys(START).forEach(x=>{$('k'+x).textContent=fmt(k[x]);
+    const N=40,end=Math.max(t,T0+0.01),vals=[];for(let i=0;i<=N;i++)vals.push(kval(x,T0-0.5+(end-T0+0.5)*i/N));
+    const all=EV.length?[...Array(41).keys()].map(i=>kval(x,T0-0.5+(EV[EV.length-1][0]+1.2-T0+0.5)*i/40)):vals;const mn=Math.min(...all),mx=Math.max(...all),rg=(mx-mn)||1;
+    const prog=Math.min(1,(end-T0+0.5)/(EV[EV.length-1][0]+1.2-T0+0.5));
+    $('s'+x).setAttribute('d',vals.map((v,i)=>(i?'L':'M')+(282*prog*i/N).toFixed(1)+' '+(32-30*(v-mn)/rg).toFixed(1)).join(' '));});
+  const cnt={};EV.forEach(e=>{if(t>=e[0]+0.55)cnt[e[1]]=(cnt[e[1]]||0)+1;});
+  for(let n=0;n<MODS;n++){const g=$('g'+n);g.textContent=cnt[n]||0;g.style.opacity=cnt[n]?1:0;}
+  const ll=EV.filter(e=>t>=e[0]+0.55).map(e=>e[0]+0.55).pop();const fa=ll!==undefined?cl(1-(t-ll)/0.6):0;$('fl').style.opacity=fa.toFixed(2);$('fl').style.transform=`translateY(${(-30*(1-fa)).toFixed(0)}px)`;
+  $('jn').textContent=done; $('c1').textContent=done; $('c3').textContent=parties;
+  const lastLand=EV.filter(e=>t>=e[0]+0.55).map(e=>e[0]+0.55).pop();
+  const cp=lastLand!==undefined&&t<lastLand+0.5?Math.sin((t-lastLand)/0.5*Math.PI):0;
+  $('core').style.boxShadow=`0 0 ${(20+50*cp).toFixed(0)}px rgba(16,183,127,${(.3+.5*cp).toFixed(2)})`;
+  // ring arc fills with progress
+  const C=2*Math.PI*R; const prog=done/EV.length; $('arc').setAttribute('stroke-dasharray',(C*prog).toFixed(1)+' '+C.toFixed(1));
+  // trial balance bars (equal)
+  const w=(20+70*prog)+'%%'; $('bd').style.width=w; $('bc').style.width=w;
+  // log rows: newest on top, slide in
+  const shown=EV.map((e,j)=>[e,j]).filter(([e])=>t>=e[0]+0.55).reverse();
+  const all=shown.concat(OLD.map(o=>[[ -9,0,o[0],o[1],o[2],{}],-1]));
+  let html=''; all.slice(0,7).forEach(([e,j],i)=>{
+    const age=t-(e[0]+0.55); const s=ease(age/0.35); const y=(i-(1-s))*60; const hi=age<0.9?(1-age/0.9):0;
+    html+=`<div class="row" style="top:${y.toFixed(1)}px;opacity:${i==0?s:1};background:rgba(16,183,127,${(.22*hi+.04).toFixed(3)})"><span class="src">${e[3]}</span><span class="ds">${e[2]}</span><span class="am">${fmt(e[4])}</span><span class="ok">✓</span></div>`;
+  });
+  $('rows').innerHTML=html;
+}
+setT(0);
+</script>""" % (json.dumps(SPEC.get('date','2026-12-11')), json.dumps(OLD, ensure_ascii=False), json.dumps(EV, ensure_ascii=False), len(MODS), json.dumps(START), CX, CY, R)
+
+JS = JS.replace('__T0__', str(T0))
+
+async def main(out, stills):
+    out.mkdir(parents=True, exist_ok=True)
+    (out/'desk.html').write_text(f"<html><head><meta charset=utf-8><style>{CSS}</style></head><body>{BODY}{JS}</body></html>")
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch()
+        pg = await b.new_page(viewport={"width": W, "height": H})
+        await pg.goto(f"file://{(out/'desk.html').resolve()}"); await pg.evaluate("document.fonts.ready"); await pg.wait_for_timeout(400)
+        if stills is not None:
+            for t in (stills or [0, DUR/2, DUR-0.5]):
+                await pg.evaluate(f"setT({t})"); await pg.screenshot(path=str(out/f"still_{t:04.1f}.jpg"), type="jpeg", quality=85)
+        else:
+            tmp = out/'video.tmp.mp4'
+            ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
+                                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
+            for i in range(int(DUR*FPS)):
+                await pg.evaluate(f"setT({i/FPS})"); ff.stdin.write(await pg.screenshot(type="jpeg", quality=92))
+            ff.stdin.close(); ff.wait()
+            if ff.returncode == 0: os.replace(tmp, out/'video.mp4')
+        await b.close()
+    print(json.dumps({'dur': round(DUR, 2)}))
+
+if __name__ == '__main__':
+    a = sys.argv; st = None
+    if '--stills' in a: st = [float(x) for x in a[a.index('--stills')+1:]]
+    asyncio.run(main(pathlib.Path(a[2]), st))
