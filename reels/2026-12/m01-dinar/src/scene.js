@@ -36,8 +36,8 @@ function world(g,t,C){const[cx,z,oy]=C;g.save();let sh=0;for(const[q,a]of[[SL,20
  // --- 5..7 the profit pile, the return of the monster, the screen
  const last=t>T1-.2&&t<TB+.9;
  if(last&&t>T2-.1){const k=bk((t-T2)/.42,1.2)*(1-ei((t-17.32)/.36)),al=Math.max(0,(t-T2-.42));at(g,X4-45,0,()=>{if(t>17&&k<.03)return;g.translate(0,1500*(1-k));glow(g,0,-640,620,'rgba(16,183,127,.38)');for(const q of[-1,1]){rr(g,q*250-16,-420,32,420,10);fil(g,'#0a3346')}rr(g,-420,-900,840,520,44);fil(g,'#0a2c3b');rr(g,-420,-900,840,520,44);str(g,P.si2,10);rr(g,-392,-872,784,464,26);fil(g,lg(g,0,-872,0,-408,'#05293a','#04202e'));
-   T(g,'المصاريف هالأسبوع',366,-800,52,P.siL,{align:'right',sh:0,w:800});const hs=[92,120,100,138,112,126,236],bl=.5+.5*Math.sin(t*12);hs.forEach((h,i)=>{const e=eo((t-T2-.25-i*.045)/.35),L=i==6,hh=(L&&t>RT?lerp(236,130,eo((t-RT)/.4)):h)*e;rr(g,350-i*103-74,-440-hh,74,hh,14);fil(g,L&&t<RT?lg(g,0,-440-hh,0,-440,P.amL,P.am):lg(g,0,-440-hh,0,-440,P.emL,P.em2))});
-   const w=t<RT;if(al>0){const k2=bk(al/.25,2.4);at(g,-306,-740,()=>{if(w)glow(g,0,0,190,'rgba(242,169,59,.7)',bl);rr(g,-82,-48,164,92,40);fil(g,w?P.am:P.em);T(g,w?'3+':'✓',0,24,w?74:64,w?P.k1:'#fff',{sh:0})},k2)}},1,1)}
+   T(g,'مصاريف هالشهر',366,-800,52,P.siL,{align:'right',sh:0,w:800});const hs=[92,120,100,138,112,126,236],bl=.5+.5*Math.sin(t*12);hs.forEach((h,i)=>{const e=eo((t-T2-.25-i*.045)/.35),L=i==6,hh=(L&&t>RT?lerp(236,130,eo((t-RT)/.4)):h)*e;rr(g,350-i*103-74,-440-hh,74,hh,14);fil(g,L&&t<RT?lg(g,0,-440-hh,0,-440,P.amL,P.am):lg(g,0,-440-hh,0,-440,P.emL,P.em2))});
+   const w=t<RT;if(al>0){const k2=bk(al/.25,2.4);at(g,-276,-740,()=>{if(w)glow(g,0,0,190,'rgba(242,169,59,.7)',bl);rr(g,-112,-48,224,92,40);fil(g,w?P.am:P.em);T(g,w?'300+':'✓',0,24,w?74:64,w?P.k1:'#fff',{sh:0})},k2)}},1,1)}
  if(last){const mx=kf([[11.0,X4-1000],[11.62,X4-300],[16.15,X4-300],[17.1,X4-1300]],t,sm)[0],wk=(t>11&&t<11.62)||t>16.15,gr=sm((t-25*B+.2)/.15)*(1-sm((t-12.75)/.2)),sad=t>T2+.42,st=damp(t,T2+.42,30,6);
   if(t>11&&t<17.2){const la=!sad&&t>12.7;at(g,mx,0,()=>monster(g,0,0,{s:.98,t,y:wk?-34*Math.abs(Math.sin(t*13)):la?-16*Math.abs(Math.sin(t*15)):-50*Math.max(0,st),sad,mouth:gr?.85:la?.5+.3*Math.sin(t*30):.25,lx:t>16.3?-.9:.95,ly:sad?.6:.2,rot:la?.05*Math.sin(t*15):0,hR:sad?[190,-120]:gr?[290,-150-20*k3(t)]:[240,-190],hL:sad?[-180,-110]:[-205,-160]}),1,1-.30*sm((t-T2-.42)/.18)*(1-sm((t-16.0)/.25)));
    if(sad&&t<16.3){g.save();g.globalAlpha*=.8*(1-sm((t-16.1)/.2))*sm((t-T2-.42)/.15);ell(g,mx,4,235,30);str(g,P.am,9);g.restore()}}
@@ -51,7 +51,7 @@ function world(g,t,C){const[cx,z,oy]=C;g.save();let sh=0;for(const[q,a]of[[SL,20
  // --- the dinar
  const D=dinPos(t);puff(g,270,0,t-SL,11,'rgba(201,214,220,.6)',230);dinar(g,D);
  TI.forEach((q,i)=>{const n=[9,8,7,7][i],to=[[-190,-250],[X[1]+80,-215],[X[2]-190,-110],[X[3]-190,-215]][i],sp=i==0?160:0;if(t>q-.05&&t<q+1.1){sparks(g,D.x,-D.r*1.5,t-q,10,P.amL,D.r*1.25);if(i==0)for(let c=0;c<3;c++)throwCoins(g,t,q+.02*c,[D.x-60,-240],[-330+140*c,-250],3,26,230,.12,.48);else throwCoins(g,t,q,[D.x-60,-D.r*1.5],to,n,i==3?25:27,220,.045,.5)}});
- [[40,-800,'35 قرش',TI[0]+.38,2.9],[X[1]+40,-520,'28 قرش',TI[1]+.38,4.7],[X[2]+70,-640,'16 قرش',TI[2]+.38,6.5],[X[3]+100,-660,'13 قرش',TI[3]+.38,8.0]].forEach(([x,y,s,a,b])=>{if(t>a&&t<b)tag(g,x,y+8*Math.sin(t*4),s,(t-a)/.3)});
+ [[40,-800,'3,500 دينار',TI[0]+.38,2.9],[X[1]+40,-520,'2,800 دينار',TI[1]+.38,4.7],[X[2]+70,-640,'1,600 دينار',TI[2]+.38,6.5],[X[3]+100,-660,'1,300 دينار',TI[3]+.38,8.0]].forEach(([x,y,s,a,b])=>{if(t>a&&t<b)tag(g,x,y+8*Math.sin(t*4),s,(t-a)/.3)});
  g.restore()}
 const k3=t=>Math.sin(t*20);
 function dinPos(t){const v=value(t),r=rad(v),x=kf(DX,Math.max(0,t),sm)[0],d=.02,x2=kf(DX,Math.max(0,t+d),sm)[0],sp=Math.abs(x2-x)/d,run=cl(sp/700);
@@ -77,19 +77,19 @@ function road(g,n,c,w,dash){g.beginPath();for(let i=0;i<=n;i++){const p=PATHP[Ma
 function map(g,t){const u=t-MZ,pr=cl((u-.18)/.92),n=Math.floor((sm(pr)*.6+pr*.4)*(PATHP.length-1));g.save();const zi=ei((t-LZ)/.55),z=lerp(1.5,1,eo(u/.5))*lerp(1,3.4,zi),fx=lerp(540,450,zi),fy=lerp(1000,1390,zi);g.translate(540,1000);g.scale(z,z);g.translate(-fx,-fy);
  g.globalAlpha*=sm(u/.25)*(1-sm((t-LZ-.28)/.24));
  road(g,PATHP.length-1,'rgba(0,14,22,.55)',104);road(g,PATHP.length-1,'#0c4a5e',88);road(g,PATHP.length-1,'rgba(201,214,220,.35)',5,[24,26]);if(n>0){g.save();g.shadowColor=P.emL;g.shadowBlur=30;road(g,n,P.em,30);g.restore();road(g,n,P.emL,9)}
- const S=[[1,'الرواتب','35',()=>{bean(g,-60,0,150,P.si,{t});bean(g,10,0,170,P.em,{t});bean(g,78,0,148,P.am,{t})},-1],[2,'المشتريات','28',()=>at(g,20,0,()=>truck(g,0,0,{door:0}),.46),1],[3,'الإيجار','16',()=>at(g,0,0,()=>house(g,0,0,{lx:.2}),.33),-1],[4,'المصاريف','13',()=>at(g,0,0,()=>monster(g,0,0,{t,mouth:.3,sad:false}),.42),1]];
- for(const[i,nm,v,f,sd]of S){const q=(i*40-14)/(PATHP.length-1),on=(u-.18)/.92>q*.92,k=bk((u-.18-.92*q*.92)/.26,2.2);const p=PT[i];if(!on)continue;const ix=p[0]+sd*-0+(sd<0?-90:90),iy=p[1]+40;at(g,ix,iy,()=>{glow(g,0,-70,190,'rgba(16,183,127,.35)');f()},k);at(g,p[0]+(sd<0?330:-330),p[1]+18,()=>{T(g,nm,0,-34,62,P.siL,{w:800});rr(g,-104,-14,208,82,41);fil(g,P.em);T(g,v+' قرش',0,46,56,'#fff',{sh:0})},k)}
- const k=bk((u-1.02)/.3,2.2);if(u>1.02){at(g,735,1500,()=>{T(g,'ربحك',0,-34,74,P.am);rr(g,-128,-14,256,96,48);fil(g,P.am);T(g,'8 قروش',0,54,64,P.k1,{sh:0})},k);sparks(g,450,1440,u-1.02,14,P.amL,190)}
+ const S=[[1,'الرواتب','3,500',()=>{bean(g,-60,0,150,P.si,{t});bean(g,10,0,170,P.em,{t});bean(g,78,0,148,P.am,{t})},-1],[2,'المشتريات','2,800',()=>at(g,20,0,()=>truck(g,0,0,{door:0}),.46),1],[3,'الإيجار','1,600',()=>at(g,0,0,()=>house(g,0,0,{lx:.2}),.33),-1],[4,'المصاريف','1,300',()=>at(g,0,0,()=>monster(g,0,0,{t,mouth:.3,sad:false}),.42),1]];
+ for(const[i,nm,v,f,sd]of S){const q=(i*40-14)/(PATHP.length-1),on=(u-.18)/.92>q*.92,k=bk((u-.18-.92*q*.92)/.26,2.2);const p=PT[i];if(!on)continue;const ix=p[0]+sd*-0+(sd<0?-90:90),iy=p[1]+40;at(g,ix,iy,()=>{glow(g,0,-70,190,'rgba(16,183,127,.35)');f()},k);at(g,p[0]+(sd<0?330:-330),p[1]+18,()=>{T(g,nm,0,-34,62,P.siL,{w:800});rr(g,-142,-14,284,80,40);fil(g,P.em);T(g,v+' دينار',0,44,52,'#fff',{sh:0})},k)}
+ const k=bk((u-1.02)/.3,2.2);if(u>1.02){at(g,735,1500,()=>{T(g,'ربحك',0,-34,74,P.am);rr(g,-152,-14,304,96,48);fil(g,P.am);T(g,'800 دينار',0,54,62,P.k1,{sh:0})},k);sparks(g,450,1440,u-1.02,14,P.amL,190)}
  const p=PATHP[n],q=PATHP[Math.min(n+1,PATHP.length-1)],mv=pr>0&&pr<1;const dn={t,x:p[0],gy:p[1]+14,r:62,run:mv?.9:0,ph:u*26,y:mv?-Math.abs(Math.sin(u*26))*16:-46*Math.abs(Math.sin((u-1.02)*9)),mood:0,joy:1,lx:mv?Math.sign(q[0]-p[0])*.7:0,aL:mv?.6:-1,aR:mv?.6:-1};if(t<LZ+.2)dinar(g,dn);g.restore()}
 // ---------- words
-const nq=v=>v>10?'قرش':'قروش';
+const nq=v=>'دينار',fmt=v=>v.toLocaleString('en-US');
 function duo(g,t,a,b,s1,f1,s2,f2,c2,y1=236,y2=424,d2=.3){if(t<a||t>=b)return;const q=1-cl((t-b+.13)/.13),u=(t-a)/.24;T(g,s1,540,y1+34*(1-eo(u)),f1,'#fff',{al:cl(u*1.6)*q});const w=t-a-d2;if(w>0){const k=bk(w/.26,2.4);T(g,s2,540,y2,f2,c2,{sc:lerp(.55,1,k),al:cl(w/.08)*q,rot:.05*(1-eo(w/.35))})}}
 function words(g,t){const E=16*B;let k=null;if(t<1.3)k=1-sm((t-1.06)/.2);if(t>TOT-.35)k=sm((t-TOT+.35)/.3);
- if(k!==null&&k>0){T(g,'وين راح',540,236-50*(1-k),112,'#fff',{al:k});T(g,'الدينار؟',540,440-50*(1-k),216,P.am,{al:k})}
- if(t>=1.42&&t<T0){const n=TI.filter(q=>t>=q).length,q=1-cl((t-T0+.12)/.12),u=(t-1.42)/.25;T(g,'ضل من الدينار',540,216+20*(1-eo(u)),90,'#fff',{al:cl(u)*q});const v=Math.round(value(t)),w=n?t-TI[n-1]:9,e=n?1+.20*Math.exp(-w*7):.8+.2*bk(u),hot=n&&w<.62;g.save();g.globalAlpha*=q*cl(u*2);const s=String(v);g.font='900 230px TJ';const nw=g.measureText(s).width;g.font='900 108px TJ';const uw=g.measureText(nq(v)).width,tw=nw+uw+34;at(g,540,430,()=>{T(g,s,tw/2-nw/2,0,230,hot?P.am:P.emL);T(g,nq(v),-tw/2+uw/2,0,108,'#fff')},e);g.restore()}
- duo(g,t,T0,T1-.02,'وربحك منه؟',112,'8 قروش بس',160,P.am,236,424,.42);
- duo(g,t,T1+.1,26*B,'وإذا المصاريف',118,'زادت 3 قروش؟',134,P.am);duo(g,t,26*B+.05,T2,'ربحك بيصير',118,'5 قروش بس',160,P.am);duo(g,t,T2+.05,T3,'عرفتها أول بأول؟',118,'بتلحقها',206,P.emL);duo(g,t,T3+.05,TB,'وربحك',118,'بيرجع 8',210,P.emL);
- duo(g,t,TB+.1,LZ+.12,'اعرف وين بيروح',112,'كل قرش',214,P.emL,216,416,.47);
+ if(k!==null&&k>0){T(g,'وين راحوا',540,236-50*(1-k),116,'#fff',{al:k});T(g,'الـ10,000؟',540,440-50*(1-k),206,P.am,{al:k})}
+ if(t>=1.42&&t<T0){const n=TI.filter(q=>t>=q).length,q=1-cl((t-T0+.12)/.12),u=(t-1.42)/.25;T(g,'ضل من مبيعات الشهر',540,216+20*(1-eo(u)),88,'#fff',{al:cl(u)*q});const v=Math.round(value(t)*2)*50,w=n?t-TI[n-1]:9,e=n?1+.20*Math.exp(-w*7):.8+.2*bk(u),hot=n&&w<.62;g.save();g.globalAlpha*=q*cl(u*2);const s=fmt(v);g.font='900 200px TJ';const nw=g.measureText(s).width;g.font='900 96px TJ';const uw=g.measureText(nq(v)).width,tw=nw+uw+34;at(g,540,430,()=>{T(g,s,tw/2-nw/2,0,200,hot?P.am:P.emL);T(g,nq(v),-tw/2+uw/2,0,96,'#fff')},e);g.restore()}
+ duo(g,t,T0,T1-.02,'وربحك منهم؟',112,'800 دينار بس',146,P.am,236,424,.62);
+ duo(g,t,T1+.1,26*B,'وإذا المصاريف',118,'زادت 300 دينار؟',122,P.am);duo(g,t,26*B+.05,T2,'ربحك بيصير',118,'500 دينار بس',146,P.am);duo(g,t,T2+.05,T3,'عرفتها أول بأول؟',118,'بتلحقها',206,P.emL);duo(g,t,T3+.05,TB,'وربحك',118,'بيرجع 800',190,P.emL);
+ duo(g,t,TB+.1,LZ+.12,'اعرف وين بيروح',112,'كل دينار',206,P.emL,216,416,.47);
  T(g,'أرقام للتوضيح',540,1768,30,P.si2,{w:700});T(g,'snbelsystem@',540,1816,36,P.siL,{w:700})}
 function draw(g,t){g.globalAlpha=1;g.setTransform(1,0,0,1,0,0);const C=cam(t),mo=t>MZ-.02?1:0;
  if(t<MZ+.45){back(g,C);const o=seg(t,MZ,MZ+.42);g.save();if(o>0){const z=lerp(1,.42,eo(o));g.globalAlpha=1-sm(o);g.translate(540,1000);g.scale(z,z);g.translate(-540,-1000)}world(g,t,C);g.restore();if(t<MZ)front(g,C)}
