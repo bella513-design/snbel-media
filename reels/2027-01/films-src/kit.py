@@ -201,7 +201,7 @@ def main(G):
             t0=time.time(); s.render.use_motion_blur=bool(fast(f)); s.frame_set(f); ap(f/FPS); s.frame_set(f); s.render.filepath=f'{DD}fin/tmp{os.getpid()}.jpg'; bpy.ops.render.render(write_still=True); os.rename(s.render.filepath,f'{DD}fin/{f:04d}.jpg'); print('T',f,round(time.time()-t0,1),flush=True)
         open('fin.done','w').write('ok')
     elif m=='snd': import music; music.make(G['MUS'],G['NF']/FPS,G['FX'])
-    elif m in('cap','asm','mix','pre'):
+    elif m in('cap','asm','mix','pre','cov'):
         import post,cv2,numpy as np; from post import over,base,bloom,fin as finish,grains,fogtab,fog,bk,sm as sm_; TOT=G['NF']; CC=post.caps(); GR=grains(2.6); dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); yy,xx=np.mgrid[0:1280,0:720].astype(np.float32); ex=lambda i:os.path.exists(f'fin/{i:04d}.jpg'); rdj=lambda i:cv2.imread(f'fin/{i:04d}.jpg')
         SV=json.load(open('frames.json'))['v'] if os.path.exists('frames.json') else [99.]*TOT
         def clean(f,g,lim): # drop flow that is too long or does not come back to where it started, fill from good neighbours
@@ -222,6 +222,8 @@ def main(G):
             t=v/30; im=base(src(v)); im=bloom(im,112,.40,.45); im=finish(im,GR[v%6],.32); k=max([q*sm_((t-a)/.5)*(1-sm_((t-b)/.6)) for a,b,q in FOG]+[0])
             if k>.01: fog(im,TAB,(30,20,4),k)
             return im
+        if m=='cov': # reel cover: the hook lowered into the 3:4 grid crop
+            im=plate(int(A[0]) if A else 36); TB=fogtab(900,700.,1.3,.9); fog(im,TB,(30,20,4),1); over(im,CC['0a'],0,282,1.,1.12); over(im,CC['0b'],0,392,1.,1.08); over(im,CC['hd'],0,1752); cv2.imwrite('cov.jpg',im,[1,92]); print('COV',os.path.getsize('cov.jpg')>>10,'KB'); return
         if m=='pre': # everything except captions and sound, kept so that a caption or voice change costs a minute
             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','30','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-crf','11','-preset','veryfast','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','bgtmp.mp4'],stdin=subprocess.PIPE)
             for v in range(TOT): p.stdin.write(plate(v).tobytes())
