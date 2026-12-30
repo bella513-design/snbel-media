@@ -27,6 +27,6 @@ def main(argv,frame,TOT,rate=30):
     if argv[1]=='s':
         for v in map(int,argv[2].split(',')): cv2.imwrite(f'o_{v:04d}.jpg',frame(v),[1,93])
         return
-    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(rate),'-i','-','-i','snd.wav','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-crf','19','-maxrate','16M','-bufsize','24M','-preset','medium','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',argv[1]],stdin=subprocess.PIPE)
+    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(rate),'-i','-','-i','snd.wav','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-crf','15','-preset','veryfast','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',argv[1]],stdin=subprocess.PIPE)
     for v in range(TOT): p.stdin.write(cv2.cvtColor(frame(v),4).tobytes())
     p.stdin.close(); p.wait(); print('ok',p.returncode)

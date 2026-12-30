@@ -188,7 +188,7 @@ def main(G):
         if m=='frames': return
         L=[f for f in F if not os.path.exists(f'fin/{f:04d}.jpg')]; fast=lambda f:sv[f]>13
         samp=[]; AN=[]
-        for t in np.linspace(0,G['NF']/FPS,60): ap(t); samp.append({o.name:(tuple(o.location),tuple(o.rotation_euler),tuple(o.scale)) for o in bpy.data.objects})
+        for t in map(float,np.linspace(0,G['NF']/FPS,60)): ap(t); samp.append({o.name:(tuple(o.location),tuple(o.rotation_euler),tuple(o.scale)) for o in bpy.data.objects})
         AN=[o for o in bpy.data.objects if any(q[o.name]!=samp[0][o.name] for q in samp)]
         s.render.use_persistent_data=True; s.render.motion_blur_shutter=.45
         for f in sorted(set(g for f in L for g in ((f-1,f,f+1) if fast(f) else (f,)))):
@@ -201,8 +201,13 @@ def main(G):
             t0=time.time(); s.render.use_motion_blur=bool(fast(f)); s.frame_set(f); ap(f/FPS); s.frame_set(f); s.render.filepath=f'{DD}fin/tmp{os.getpid()}.jpg'; bpy.ops.render.render(write_still=True); os.rename(s.render.filepath,f'{DD}fin/{f:04d}.jpg'); print('T',f,round(time.time()-t0,1),flush=True)
         open('fin.done','w').write('ok')
     elif m=='snd': import music; music.make(G['MUS'],G['NF']/FPS,G['FX'])
-    elif m in('cap','asm','mix'):
+    elif m in('cap','asm','mix','pre'):
         import post,cv2,numpy as np; from post import over,base,bloom,fin as finish,grains,fogtab,fog,bk,sm as sm_; TOT=G['NF']; CC=post.caps(); GR=grains(2.6); dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); yy,xx=np.mgrid[0:1280,0:720].astype(np.float32); ex=lambda i:os.path.exists(f'fin/{i:04d}.jpg'); rdj=lambda i:cv2.imread(f'fin/{i:04d}.jpg')
+        SV=json.load(open('frames.json'))['v'] if os.path.exists('frames.json') else [99.]*TOT
+        def clean(f,g,lim): # drop flow that is too long or does not come back to where it started, fill from good neighbours
+            m=np.hypot(f[...,0],f[...,1]); gb_=cv2.remap(g,xx+f[...,0],yy+f[...,1],1,borderMode=1); e=np.hypot(f[...,0]+gb_[...,0],f[...,1]+gb_[...,1]); w=((m<=lim)&(e<1.2+.12*m)).astype(np.float32)
+            if w.mean()>.9995: return f
+            n=cv2.blur(f*w[...,None],(25,25)); d=cv2.blur(w,(25,25)); n2=cv2.blur(f*w[...,None],(121,121)); d2=cv2.blur(w,(121,121)); q=np.where(d[...,None]>.12,n/(d[...,None]+1e-4),n2/(d2[...,None]+1e-3)); return np.where(w[...,None]>0,f,q).astype(np.float32)
         def src(i):
             if m=='cap': q=sorted(int(p[:4]) for p in os.listdir('st')); j=min(q,key=lambda a:abs(a-i)); return cv2.resize(cv2.imread(f'st/{j:04d}.jpg'),(720,1280),interpolation=2)
             if ex(i): return rdj(i)
@@ -211,11 +216,20 @@ def main(G):
             b=i+1
             while b<TOT and not ex(b): b+=1
             if b>=TOT: return rdj(a)
-            u=(i-a)/(b-a); X,Y=rdj(a),rdj(b); ga,gb=[cv2.cvtColor(q,6) for q in (X,Y)]; f=dis.calc(ga,gb,None); g=dis.calc(gb,ga,None); return cv2.addWeighted(cv2.remap(X,xx-f[...,0]*u,yy-f[...,1]*u,1,borderMode=1),1-u,cv2.remap(Y,xx-g[...,0]*(1-u),yy-g[...,1]*(1-u),1,borderMode=1),u,0)
+            u=(i-a)/(b-a); X,Y=rdj(a),rdj(b); ga,gb=[cv2.cvtColor(q,6) for q in (X,Y)]; f=dis.calc(ga,gb,None); g=dis.calc(gb,ga,None); lim=2.5+1.35*(b-a)*max(SV[a:b+1]); f,g=clean(f,g,lim),clean(g,f,lim); return cv2.addWeighted(cv2.remap(X,xx-f[...,0]*u,yy-f[...,1]*u,1,borderMode=1),1-u,cv2.remap(Y,xx-g[...,0]*(1-u),yy-g[...,1]*(1-u),1,borderMode=1),u,0)
         TAB=fogtab(600,390.,1.15,.95); FOG=G.get('FOG',[])
-        def frame(v):
+        def plate(v):
             t=v/30; im=base(src(v)); im=bloom(im,112,.40,.45); im=finish(im,GR[v%6],.32); k=max([q*sm_((t-a)/.5)*(1-sm_((t-b)/.6)) for a,b,q in FOG]+[0])
             if k>.01: fog(im,TAB,(30,20,4),k)
+            return im
+        if m=='pre': # everything except captions and sound, kept so that a caption or voice change costs a minute
+            p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','30','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-crf','11','-preset','veryfast','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','bgtmp.mp4'],stdin=subprocess.PIPE)
+            for v in range(TOT): p.stdin.write(plate(v).tobytes())
+            p.stdin.close(); p.wait(); os.rename('bgtmp.mp4','bg.mp4'); print('PRE',TOT,p.returncode,os.path.getsize('bg.mp4')>>20,'MB'); return
+        if m=='asm' and os.path.exists('bg.mp4'):
+            P=subprocess.Popen(['ffmpeg','-loglevel','error','-i','bg.mp4','-vf','scale=in_color_matrix=bt709:in_range=tv:out_range=pc','-f','rawvideo','-pix_fmt','bgr24','-'],stdout=subprocess.PIPE); plate=lambda v:np.frombuffer(P.stdout.read(1080*1920*3),np.uint8).reshape(1920,1080,3).copy()
+        def frame(v):
+            t=v/30; im=plate(v)
             for i,c_ in enumerate(G['CAP']):
                 a,b=c_[3],c_[4]; loop0=a<=0
                 if a<=t<b or (loop0 and t<b):
@@ -227,4 +241,4 @@ def main(G):
         if m=='asm': post.main([0,'v.mp4'],frame,TOT)
         if m in('asm','mix'):
             NAME=G['NAME']; json.dump(G['VO'],open('vo.json','w')); print(subprocess.run(['python3','/home/claude/worlds/vomix2.py',DD+'v.mp4',DD+'n.mp4',DD+'vo.json'],cwd='/home/claude/worlds',capture_output=True,text=True).stdout)
-            subprocess.run(['ffmpeg','-v','error','-y','-i','n.mp4','-c:v','libx264','-preset','slow','-crf','26','-aq-mode','3','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-ar','48000','-af','aresample=192000,alimiter=limit=0.84:attack=2:release=60:level=false,aresample=48000','-movflags','+faststart',NAME+'.mp4']); print(os.path.getsize(NAME+'.mp4')); print(subprocess.run(f"ffmpeg -hide_banner -i '{NAME}.mp4' -af loudnorm=print_format=summary -vn -f null - 2>&1 | grep -E 'Input Integrated|Input True'",shell=True,capture_output=True,text=True).stdout)
+            subprocess.run(['ffmpeg','-v','error','-y','-i','n.mp4','-c:v','libx264','-preset','medium','-crf','25','-aq-mode','3','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-ar','48000','-af','aresample=192000,alimiter=limit=0.84:attack=2:release=60:level=false,aresample=48000','-movflags','+faststart',NAME+'.mp4']); print(os.path.getsize(NAME+'.mp4')); print(subprocess.run(f"ffmpeg -hide_banner -i '{NAME}.mp4' -af loudnorm=print_format=summary -vn -f null - 2>&1 | grep -E 'Input Integrated|Input True'",shell=True,capture_output=True,text=True).stdout)
