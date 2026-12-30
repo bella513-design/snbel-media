@@ -44,7 +44,7 @@ if B3D:
     def rect(w,h,r=.12): return rnd_poly([(-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2)],r)
     def dec(name,w,h,x,y,z,e,em=.9,rough=.45,alpha=True): return par(decal(imgmat(DD+name+'.png',rough,em,alpha,.3),w,h,(x,y,z)),e)
     def lbl(name,hh,x,y,z,e,em=.9,al='right'):
-        im=bpy.data.images.load(DD+name+'.png',check_existing=True); w=hh*im.size[0]/im.size[1]; return dec(name,w,hh,x-w/2 if al=='right' else x+w/2 if al=='left' else x,y,z,e,em)
+        im=bpy.data.images.load(DD+name+'.png',check_existing=True); w=hh*im.size[0]/im.size[1]; return dec(name,w,hh,x-w/2 if al=='right' else x+w/2 if al=='left' else x,y,z+.004,e,em)
     FONT=None
     def number(e,m,x,y,sz,al='RIGHT',z=.055,ex=.028,body=''):
         global FONT
